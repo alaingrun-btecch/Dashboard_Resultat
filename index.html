@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Exam Results Dashboard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+<div class="container mx-auto p-6">
+  <h1 class="text-3xl font-bold mb-6 text-center text-indigo-700">Dashboard des resultat</h1>
+
+  <!-- Filter by Exam -->
+  <div class="mb-4 flex justify-between items-center">
+    <input id="searchInput" type="text" placeholder="cherche par nom d'eleve..." 
+           class="border border-gray-300 rounded-md p-2 w-1/3 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+
+    <select id="examFilter" class="border border-gray-300 rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+      <option value="">tout les examens</option>
+    </select>
+  </div>
+
+  <!-- Results Table -->
+  <div class="overflow-x-auto shadow-lg rounded-lg bg-white">
+    <table class="min-w-full divide-y divide-gray-200" id="resultsTable">
+      <thead class="bg-indigo-600 text-white">
+        <tr>
+          <th class="px-6 py-3 text-left text-sm font-semibold">eleve</th>
+          <th class="px-6 py-3 text-left text-sm font-semibold">Score</th>
+          <th class="px-6 py-3 text-left text-sm font-semibold">Percentage</th>
+          <th class="px-6 py-3 text-left text-sm font-semibold">Date</th>
+          <th class="px-6 py-3 text-left text-sm font-semibold">Examen</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-200 bg-white"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  const { createClient } = window.supabase;
+
+  const supabaseClient = createClient(
+    "https://ywnewbdkbevdhpjhflyq.supabase.co",
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl3bmV3YmRrYmV2ZGhwamhmbHlxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA3MzEwMTEsImV4cCI6MjA4NjMwNzAxMX0.xoi2a0UG-9Lcy4gQ0-6OFL5p9Kldpw-btRyzF81JIT8"
+  );
+
+  let allResults = [];
+
+  async function loadResults() {
+    const { data, error } = await supabaseClient
+      .from('exam_results')
+      .select('*')
+      .order('completed_at', { ascending: false });
+
+    if (error) {
+      console.error("Supabase error:", error);
+      return [];
+    }
+
+    allResults = data;
+    populateExamFilter();
+    renderResults();
+  }
+
+  function populateExamFilter() {
+    const filter = document.getElementById('examFilter');
+    const exams = [...new Set(allResults.map(r => r.exam_name))];
+    exams.forEach(exam => {
+      const option = document.createElement('option');
+      option.value = exam;
+      option.textContent = exam;
+      filter.appendChild(option);
+    });
+  }
+
+  function renderResults() {
+    const tbody = document.querySelector('#resultsTable tbody');
+    tbody.innerHTML = '';
+
+    const search = document.getElementById('searchInput').value.toLowerCase();
+    const examFilter = document.getElementById('examFilter').value;
+
+    const filtered = allResults.filter(r => {
+      return (!examFilter || r.exam_name === examFilter) &&
+             (!search || r.name.toLowerCase().includes(search));
+    });
+
+    if (filtered.length === 0) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td colspan="5" class="text-center p-4 text-gray-500">No results found</td>`;
+      tbody.appendChild(tr);
+      return;
+    }
+
+    filtered.forEach(r => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="px-6 py-4">${r.name}</td>
+        <td class="px-6 py-4">${r.score}</td>
+        <td class="px-6 py-4">${r.percent}%</td>
+        <td class="px-6 py-4">${new Date(r.completed_at).toLocaleString()}</td>
+        <td class="px-6 py-4">${r.exam_name}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // Event listeners
+  document.getElementById('searchInput').addEventListener('input', renderResults);
+  document.getElementById('examFilter').addEventListener('change', renderResults);
+
+  // Load results on page load
+  loadResults();
+</script>
+
+</body>
+</html>
